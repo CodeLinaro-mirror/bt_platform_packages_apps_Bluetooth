@@ -441,7 +441,7 @@ class PhonePolicy {
             }
         }
 
-        if(!hsConnDevList.isEmpty()) {
+        if((hsConnDevList != null) && !hsConnDevList.isEmpty()) {
             for (BluetoothDevice hsDevice : hsConnDevList)
             {
                 if(hsDevice.equals(device))
@@ -454,10 +454,12 @@ class PhonePolicy {
         // This change makes sure that we try to re-connect
         // the profile if its connection failed and priority
         // for desired profile is ON.
-        debugLog("HF connected for device : " + device + " " + hsConnDevList.contains(device));
-        debugLog("A2DP connected for device : " + device + " " + a2dpConnDevList.contains(device));
+        if (hsConnDevList != null)
+	        debugLog("HF connected for device : " + device + " " + hsConnDevList.contains(device));
+	    if (a2dpConnDevList != null)
+	        debugLog("A2DP connected for device : " + device + " " + a2dpConnDevList.contains(device));
 
-        if (hsService != null) {
+        if (hsConnDevList != null) {
             if ((hsConnDevList.isEmpty() || !(hsConnDevList.contains(device)))
                     && (hsService.getPriority(device) >= BluetoothProfile.PRIORITY_ON)
                     && (hsService.getConnectionState(device)
@@ -477,8 +479,8 @@ class PhonePolicy {
 
                 // proceed connection only if a2dp is connected to this device
                 // add here as if is already overloaded
-                if (a2dpConnDevList.contains(device) ||
-                     (hsService.getPriority(device) >= BluetoothProfile.PRIORITY_ON)) {
+                if ((a2dpConnDevList != null) && (a2dpConnDevList.contains(device) ||
+                     (hsService.getPriority(device) >= BluetoothProfile.PRIORITY_ON))) {
                     debugLog("Retrying connection to HS with device " + device);
                     hsService.connect(device);
                 } else {
@@ -487,7 +489,7 @@ class PhonePolicy {
             }
         }
 
-        if (a2dpService != null) {
+        if (a2dpConnDevList != null) {
             if ((a2dpConnDevList.isEmpty() || !(a2dpConnDevList.contains(device)))
                     && (a2dpService.getPriority(device) >= BluetoothProfile.PRIORITY_ON)
                     && (a2dpService.getConnectionState(device)
@@ -507,8 +509,8 @@ class PhonePolicy {
 
                 // proceed connection only if HFP is connected to this device
                 // add here as if is already overloaded
-                if (hsConnDevList.contains(device) ||
-                    (a2dpService.getPriority(device) >= BluetoothProfile.PRIORITY_ON)) {
+                if ((hsConnDevList != null) && (hsConnDevList.contains(device) ||
+                    (a2dpService.getPriority(device) >= BluetoothProfile.PRIORITY_ON))) {
                     debugLog("Retrying connection to A2DP with device " + device);
                     a2dpService.connect(device);
                 } else {
@@ -517,7 +519,7 @@ class PhonePolicy {
             }
         }
         if (panService != null) {
-            if (panConnDevList.isEmpty()
+            if ((panConnDevList != null) && panConnDevList.isEmpty()
                     && (panService.getPriority(device) >= BluetoothProfile.PRIORITY_ON)
                     && (panService.getConnectionState(device)
                                == BluetoothProfile.STATE_DISCONNECTED)) {
