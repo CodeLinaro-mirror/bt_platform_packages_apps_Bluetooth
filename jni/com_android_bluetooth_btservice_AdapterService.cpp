@@ -1297,6 +1297,22 @@ Fail:
     env->ReleaseByteArrayElements(optionVal, option_val, 0);
     return -1;
 }
+    //LPM ++
+    static jboolean lpm_SleepIndNative(JNIEnv* env, jobject obj, jboolean isSleep) {
+        ALOGV("%s:",__FUNCTION__);
+
+        jboolean result = JNI_FALSE;
+        int ret = BT_STATUS_FAIL;
+
+        if (!sBluetoothInterface) return result;
+
+        if(sBluetoothInterface->lpm_sleep_ind != NULL)
+            ret = sBluetoothInterface->lpm_sleep_ind(isSleep);
+
+        result = (ret == BT_STATUS_SUCCESS) ? JNI_TRUE : JNI_FALSE;
+        return result;
+    }
+    //LPM --
 
 static JNINativeMethod sMethods[] = {
     /* name, signature, funcPtr */
@@ -1332,7 +1348,11 @@ static JNINativeMethod sMethods[] = {
     {"interopDatabaseClearNative", "()V", (void*)interopDatabaseClearNative},
     {"interopDatabaseAddNative", "(I[BI)V", (void*)interopDatabaseAddNative},
     {"getSocketOptNative", "(III[B)I", (void*) getSocketOptNative},
-    {"setSocketOptNative", "(III[BI)I", (void*) setSocketOptNative}};
+    {"setSocketOptNative", "(III[BI)I", (void*) setSocketOptNative},
+    //LPM ++
+    {"lpm_SleepIndNative", "(Z)Z", (void*) lpm_SleepIndNative}
+    //LPM --
+};
 
 int register_com_android_bluetooth_btservice_AdapterService(JNIEnv* env) {
   return jniRegisterNativeMethods(

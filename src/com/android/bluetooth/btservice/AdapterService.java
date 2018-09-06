@@ -122,6 +122,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Iterator;
 import java.util.List;
+//LPM ++
+import java.util.concurrent.CopyOnWriteArrayList;
+//LPM --
+
 
 public class AdapterService extends Service {
     private static final String TAG = "BluetoothAdapterService";
@@ -180,7 +184,11 @@ public class AdapterService extends Service {
     };
 
     private static final int CONTROLLER_ENERGY_UPDATE_TIMEOUT_MILLIS = 30;
-
+//LPM ++
+    private static boolean sleepInitiated = false;
+    private CopyOnWriteArrayList<BluetoothDevice> mDevicesToWaitForAcLDisconnection = new CopyOnWriteArrayList<BluetoothDevice>();
+    private BluetoothDevice bondingDevice;
+//LPM --
     static {
         System.loadLibrary("bluetooth_jni");
         classInitNative();
@@ -413,6 +421,95 @@ public class AdapterService extends Service {
         }
     }
 
+//LPM ++
+    private void disconnectAllActiveProfileConnections() {
+        boolean addToWaitACL;
+        int currentConnectionState;
+
+        //LPM is not supported for A2DP SNK/SRC
+        /*
+        A2dpService a2dpService = A2dpService.getA2dpService();
+        A2dpSinkService a2dpSinkService = A2dpSinkService.getA2dpSinkService();
+        */
+        HidService hidService = HidService.getHidService();
+        //GattService gattService = GattService.getGattService();
+        BluetoothDevice bondedDevices[] = getBondedDevices();
+
+        debugLog("disconnectAllActiveProfileConnections");
+
+        mDevicesToWaitForAcLDisconnection.clear();
+
+//        gattService.disconnectAll();
+// RemoteDevice.java doesn't keep track of devices that were bonded outside Settings application i.e using 3rd party app
+//So we can't wait for acl disconnection
+
+        if (bondedDevices == null) {
+            return;
+        }
+
+        for (BluetoothDevice device : bondedDevices) {
+            addToWaitACL = false;
+            currentConnectionState = 0;
+
+            //LPM is not supported for A2DP SNK/SRC
+            /*
+            if (a2dpService != null) {
+                currentConnectionState = a2dpService.getConnectionState(device);
+                if (currentConnectionState == BluetoothProfile.STATE_CONNECTED ||
+                        currentConnectionState == BluetoothProfile.STATE_CONNECTING) {
+                    debugLog("disconnect a2dp source");
+                    a2dpService.disconnect(device);
+                    addToWaitACL = true;
+                }
+            }
+
+            if (a2dpSinkService != null) {
+                currentConnectionState = a2dpSinkService.getConnectionState(device);
+                if (currentConnectionState == BluetoothProfile.STATE_CONNECTED ||
+                        currentConnectionState == BluetoothProfile.STATE_CONNECTING) {
+                    debugLog("disconnect a2dp sink");
+                    a2dpSinkService.disconnect(device);
+                    addToWaitACL = true;
+                }
+            }
+            */
+            if (hidService != null) {
+                currentConnectionState = hidService.getConnectionState(device);
+                if (currentConnectionState == BluetoothProfile.STATE_CONNECTED ||
+                        currentConnectionState == BluetoothProfile.STATE_CONNECTING) {
+                    debugLog("disconnect HID disconnect");
+                    hidService.disconnect(device);
+                    addToWaitACL = true;
+                }
+            }
+
+            if (addToWaitACL == true) {
+                debugLog("Add this device ACL to wait for ACL disconnection list");
+                mDevicesToWaitForAcLDisconnection.add(device);
+            }
+        }
+    }
+
+    public void processAclDown (BluetoothDevice device) {
+        debugLog("processAclDown");
+        if(sleepInitiated == true) {
+            debugLog("ACL connection got disconnected with device:");
+            mDevicesToWaitForAcLDisconnection.remove(device);
+            //If No ACL && No Bonding in progress & No Inquiry in progress
+            if((mDevicesToWaitForAcLDisconnection.isEmpty() == true)
+                    && (isDiscovering() == false)
+                    && (mAdapterProperties.anyDeviceInBluetoothBondingState() == null)
+                    && (mRemoteDevices.getExistingNumberOfAclLinks() == 0)) {
+                debugLog("Invoke lpm_SleepIndNative");
+                lpm_SleepIndNative(true);
+                sleepInitiated = false;
+            }
+            else {
+                debugLog("Host is not in Idle condition to send sleep indication");
+            }
+        }
+    }
+//LPM --
     private void updateInteropDatabase() {
         interopDatabaseClearNative();
 
@@ -535,6 +632,15 @@ public class AdapterService extends Service {
         // We should figure out why this is needed later
         mRemoteDevices.reset();
         mAdapterProperties.init(mRemoteDevices);
+
+        //LPM ++
+        IntentFilter intentFilter1 = new IntentFilter();
+        intentFilter1.addAction(Intent.ACTION_SCREEN_OFF);
+        intentFilter1.addAction(Intent.ACTION_SCREEN_ON);
+        intentFilter1.addAction(Intent.ACTION_SHUTDOWN);
+        registerReceiver(mPowerManagerBroadcastReceiver, intentFilter1);
+        //LPM --
+
     }
 
     @Override
@@ -752,6 +858,10 @@ public class AdapterService extends Service {
     }
 
     private static final int MESSAGE_PROFILE_SERVICE_STATE_CHANGED =1;
+//LPM ++
+    private static final int MESSAGE_ACTION_SCREEN_OFF=2;
+    private static final int MESSAGE_ACTION_SCREEN_ON=3;
+//LPM --
 
     private final Handler mHandler = new Handler() {
         @Override
@@ -764,6 +874,47 @@ public class AdapterService extends Service {
                     processProfileServiceStateChanged((String) msg.obj, msg.arg1);
                 }
                     break;
+                //LPM ++
+                case MESSAGE_ACTION_SCREEN_OFF:
+                    debugLog("MESSAGE_ACTION_SCREEN_OFF Received");
+
+                    if(sleepInitiated == false) {
+                        sleepInitiated = true;
+                        //If Inquiry is in progress, Cancel Inquiry.
+                        if (isDiscovering() == true) {
+                            debugLog("Cancel Inquiry in Progress");
+                            cancelDiscovery();
+                        }
+
+                        /*
+                        GattService gattService = GattService.getGattService();
+                        if (gattService != null) {
+                            gattService.stopActiveAdvertising();
+                        }
+                        */
+                        //If Bonding is in progress, Cancel Bonding
+                        bondingDevice = mAdapterProperties.anyDeviceInBluetoothBondingState();
+                        if (bondingDevice != null) {
+                            debugLog("Cancel Bonding in Progress");
+                            cancelBondProcess(bondingDevice);
+                        }
+                        //Disconnect All profiles based on all the profiles/services running.[I.e call service.disconnect!!]
+                        disconnectAllActiveProfileConnections();
+                        //setScanMode(BluetoothAdapter.SCAN_MODE_NONE,0);
+                        lpm_sleep_ind(true);
+                    }
+                    break;
+                case MESSAGE_ACTION_SCREEN_ON: {
+                       // int mDiscoverableTimeout = 120;
+                        debugLog("MESSAGE_ACTION_SCREEN_ON Received");
+                        sleepInitiated = false;
+                        lpm_sleep_ind(false);
+                        //setScanMode(BluetoothAdapter.SCAN_MODE_CONNECTABLE_DISCOVERABLE,mDiscoverableTimeout);
+                        //Todo: Reconnect ALL the profiles that was connected earlier.
+                        //FW team needs to support in providing Bluetooth device address that woke up.
+                    }
+                    break;
+
             }
         }
     };
@@ -1672,6 +1823,32 @@ public class AdapterService extends Service {
         return mAdapterProperties.setDiscoverableTimeout(timeout);
     }
 
+//LPM++
+    boolean lpm_sleep_ind(boolean isSleep) {
+        enforceCallingOrSelfPermission(BLUETOOTH_ADMIN_PERM,
+                                        "Need BLUETOOTH ADMIN permission");
+        debugLog("lpm_sleep_ind ");
+        if (isSleep == true)  {
+            //If No ACL && No Bonding in progress & No Inquiry in progress
+            if((mDevicesToWaitForAcLDisconnection.isEmpty() == true)
+                    && (isDiscovering() == false)
+                    && (mAdapterProperties.anyDeviceInBluetoothBondingState() == null)
+                    && (mRemoteDevices.getExistingNumberOfAclLinks() == 0)) {
+                sleepInitiated = false;
+                debugLog("Invoke lpm_SleepIndNative");
+                return lpm_SleepIndNative(true);
+            }
+            else {
+                debugLog("Host is not in Idle condition to send sleep indication");
+                return false;
+            }
+        }
+        else {
+            return lpm_SleepIndNative(false);
+        }
+    }
+//LPM --
+
      boolean startDiscovery() {
         debugLog("startDiscovery");
         enforceCallingOrSelfPermission(BLUETOOTH_ADMIN_PERM,
@@ -2497,6 +2674,26 @@ public class AdapterService extends Service {
             }
         }
     };
+
+//LPM ++
+    private final BroadcastReceiver mPowerManagerBroadcastReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            Message m;
+            String action = intent.getAction();
+            Log.d(TAG,"action is " + action);
+            if ((action.equals(Intent.ACTION_SCREEN_OFF)) ||
+                (action.equals(Intent.ACTION_SHUTDOWN)))     {
+                m = mHandler.obtainMessage(MESSAGE_ACTION_SCREEN_OFF);
+                mHandler.sendMessage(m);
+            } else if (action.equals(Intent.ACTION_SCREEN_ON)){
+                m = mHandler.obtainMessage(MESSAGE_ACTION_SCREEN_ON);
+                mHandler.sendMessage(m);
+            }
+        }
+    };
+//LPM --
+
     private native static void classInitNative();
     private native boolean initNative();
     private native void cleanupNative();
@@ -2548,6 +2745,11 @@ public class AdapterService extends Service {
 
     private native void interopDatabaseClearNative();
     private native void interopDatabaseAddNative(int feature, byte[] address, int length);
+
+    //LPM ++
+    private native boolean lpm_SleepIndNative(boolean isSleep);
+    //LPM --
+
 
     protected void finalize() {
         debugLog("finalize() - clean up object " + this);
