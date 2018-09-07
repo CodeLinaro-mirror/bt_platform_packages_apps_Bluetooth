@@ -546,6 +546,12 @@ final class RemoteDevices {
         if (device == null) {
             errorLog("aclStateChangeCallback: device is NULL, address="
                     + Utils.getAddressStringFromByte(address) + ", newState=" + newState);
+        //Needed for for third party apps like nRF where device object will be created only after bonding but after connection
+        if(newState == AbstractionLayer.BT_ACL_STATE_CONNECTED)
+            ++numberOfAclLinks;
+        else
+            --numberOfAclLinks;
+
             return;
         }
         int state = mAdapterService.getState();
