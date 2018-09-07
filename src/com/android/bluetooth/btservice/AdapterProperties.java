@@ -93,6 +93,10 @@ class AdapterProperties {
     private boolean mIsLeExtendedAdvertisingSupported;
     private boolean mIsLePeriodicAdvertisingSupported;
     private int mLeMaximumAdvertisingDataLength;
+//LPM ++
+    //Remote device with which DUT is in bonding process
+    private BluetoothDevice deviceInBondingProcess = null;
+//LPM --
 
     private boolean mReceiverRegistered;
     private BroadcastReceiver mReceiver = new BroadcastReceiver() {
@@ -380,6 +384,11 @@ class AdapterProperties {
         infoLog("getBondedDevices: length=" + bondedDeviceList.length);
         return bondedDeviceList;
     }
+//LPM ++
+    public BluetoothDevice anyDeviceInBluetoothBondingState() {
+        return deviceInBondingProcess;
+    }
+//LPM --
 
     // This function shall be invoked from BondStateMachine whenever the bond
     // state changes.
@@ -395,13 +404,19 @@ class AdapterProperties {
             if (prop == null)
                 prop = mRemoteDevices.addDeviceProperties(addrByte);
             prop.setBondState(state);
-
+//LPM ++
+            deviceInBondingProcess = null;
+//LPM --
             if (state == BluetoothDevice.BOND_BONDED) {
                 // add if not already in list
                 if(!mBondedDevices.contains(device)) {
                     debugLog("Adding bonded device:" +  device);
                     mBondedDevices.add(device);
                 }
+//LPM ++
+            } else if(state == BluetoothDevice.BOND_BONDING) {
+                deviceInBondingProcess = device;
+//LPM --
             } else if (state == BluetoothDevice.BOND_NONE) {
                 // remove device from list
                 if (mBondedDevices.remove(device))

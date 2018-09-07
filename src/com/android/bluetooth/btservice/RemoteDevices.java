@@ -58,6 +58,10 @@ final class RemoteDevices {
     private final HashMap<String, DeviceProperties> mDevices;
     private Queue<String> mDeviceQueue;
 
+//LPM ++
+    private int numberOfAclLinks = 0;
+//LPM --
+
     private final BroadcastReceiver mReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
@@ -529,6 +533,13 @@ final class RemoteDevices {
                         android.Manifest.permission.ACCESS_COARSE_LOCATION});
     }
 
+//LPM ++
+    int getExistingNumberOfAclLinks() {
+        debugLog("Total Number of Existing ACL links is:"+numberOfAclLinks);
+        return numberOfAclLinks;
+    }
+//LPM --
+
     void aclStateChangeCallback(int status, byte[] address, int newState) {
         BluetoothDevice device = getDevice(address);
 
@@ -541,6 +552,9 @@ final class RemoteDevices {
 
         Intent intent = null;
         if (newState == AbstractionLayer.BT_ACL_STATE_CONNECTED) {
+            //LPM ++
+            numberOfAclLinks ++;
+            //LPM --
             if (state == BluetoothAdapter.STATE_ON || state == BluetoothAdapter.STATE_TURNING_ON) {
                 intent = new Intent(BluetoothDevice.ACTION_ACL_CONNECTED);
             } else if (state == BluetoothAdapter.STATE_BLE_ON || state == BluetoothAdapter.STATE_BLE_TURNING_ON) {
@@ -549,6 +563,10 @@ final class RemoteDevices {
             debugLog("aclStateChangeCallback: Adapter State: "
                     + BluetoothAdapter.nameForState(state) + " Connected: " + device);
         } else {
+            //LPM ++
+            numberOfAclLinks --;
+            mAdapterService.processAclDown(device);
+            //LPM --
             if (state == BluetoothAdapter.STATE_ON || state == BluetoothAdapter.STATE_TURNING_OFF) {
                 intent = new Intent(BluetoothDevice.ACTION_ACL_DISCONNECTED);
             } else if (state == BluetoothAdapter.STATE_BLE_ON || state == BluetoothAdapter.STATE_BLE_TURNING_OFF) {

@@ -461,14 +461,16 @@ public class HidService extends ProfileService {
         return true;
     }
 
-    boolean disconnect(BluetoothDevice device) {
+//LPM
+    public boolean disconnect(BluetoothDevice device) {
         enforceCallingOrSelfPermission(BLUETOOTH_PERM, "Need BLUETOOTH permission");
         Message msg = mHandler.obtainMessage(MESSAGE_DISCONNECT,device);
         mHandler.sendMessage(msg);
         return true;
     }
 
-    int getConnectionState(BluetoothDevice device) {
+//LPM
+    public int getConnectionState(BluetoothDevice device) {
         if (mInputDevices.get(device) == null) {
             return BluetoothInputDevice.STATE_DISCONNECTED;
         }
