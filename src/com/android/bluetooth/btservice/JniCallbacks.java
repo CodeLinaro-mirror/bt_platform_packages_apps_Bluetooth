@@ -82,4 +82,8 @@ final class JniCallbacks {
         mAdapterProperties.adapterPropertyChangedCallback(types, val);
     }
 
+    void upgradeYardholdCallback(int status) {
+        mAdapterProperties.upgradeYardholdCallback(status);
+    }
+
 }

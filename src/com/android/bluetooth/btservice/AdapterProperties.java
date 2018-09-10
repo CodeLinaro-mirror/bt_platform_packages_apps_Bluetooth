@@ -144,6 +144,9 @@ class AdapterProperties {
                 case BluetoothPbapClient.ACTION_CONNECTION_STATE_CHANGED:
                     sendConnectionStateChange(BluetoothProfile.PBAP_CLIENT, intent);
                     break;
+                case BluetoothAdapter.ACTION_YARDHOLD_UPGRADE:
+                    Log.d(TAG, "Received intent:" + intent + "-Proceed further to upgrade");
+                    break;
                 default:
                     Log.w(TAG, "Received unknown intent " + intent);
                     break;
@@ -177,6 +180,7 @@ class AdapterProperties {
         filter.addAction(BluetoothMapClient.ACTION_CONNECTION_STATE_CHANGED);
         filter.addAction(BluetoothSap.ACTION_CONNECTION_STATE_CHANGED);
         filter.addAction(BluetoothPbapClient.ACTION_CONNECTION_STATE_CHANGED);
+        filter.addAction(BluetoothAdapter.ACTION_YARDHOLD_UPGRADE);
         mService.registerReceiver(mReceiver, filter);
         mReceiverRegistered = true;
     }
@@ -831,6 +835,16 @@ class AdapterProperties {
             setScanMode(AbstractionLayer.BT_SCAN_MODE_NONE);
         }
     }
+
+    void upgradeYardholdCallback(int status)
+    {
+        debugLog("upgradeYardholdCallback() status:" + status + "  message:Upgrade FW");
+        synchronized (mObject) {
+            Intent intent = new Intent(BluetoothAdapter.ACTION_YARDHOLD_UPGRADE); //Apps java package name syntax
+            mService.sendBroadcast(intent, AdapterService.BLUETOOTH_PERM);
+        }
+    }
+
 
     void discoveryStateChangeCallback(int state) {
         infoLog("Callback:discoveryStateChangeCallback with state:" + state);

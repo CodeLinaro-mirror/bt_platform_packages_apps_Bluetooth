@@ -52,6 +52,7 @@ static jmethodID method_setWakeAlarm;
 static jmethodID method_acquireWakeLock;
 static jmethodID method_releaseWakeLock;
 static jmethodID method_energyInfo;
+static jmethodID method_upgradeYardhold;
 
 static struct {
   jclass clazz;
@@ -432,6 +433,34 @@ static void energy_info_recv_callback(bt_activity_energy_info* p_energy_info,
       p_energy_info->idle_time, p_energy_info->energy_used, array.get());
 }
 
+static void upgrade_fw_yardhold_callback(bt_status_t status, const char* message)
+{
+    /* TODO:To be implemented by app development team */
+    ALOGD("%s: status:%d message:%s", __FUNCTION__, status, message);
+    static JavaVMAttachArgs yardholdAttachArgs = {
+        .version = JNI_VERSION_1_6,
+        .name = "bluetooth yardhold",
+        .group = NULL
+    };
+
+    JNIEnv *env;
+    JavaVM *vm = AndroidRuntime::getJavaVM();
+    jint jint_status = vm->GetEnv((void **)&env, JNI_VERSION_1_6);
+
+    if (jint_status != JNI_OK && jint_status != JNI_EDETACHED) {
+        ALOGD("%s unable to get environment for JNI call", __func__);
+        return ;
+    }
+
+    if (jint_status == JNI_EDETACHED && vm->AttachCurrentThread(&env, &yardholdAttachArgs) != 0) {
+        ALOGD("%s unable to attach thread to VM", __func__);
+        return ;
+    }
+
+    env->CallVoidMethod(
+      sJniCallbacksObj, method_upgradeYardhold,(jint)status);
+}
+
 static bt_callbacks_t sBluetoothCallbacks = {
     sizeof(sBluetoothCallbacks), adapter_state_change_callback,
     adapter_properties_callback, remote_device_properties_callback,
@@ -439,7 +468,8 @@ static bt_callbacks_t sBluetoothCallbacks = {
     pin_request_callback,        ssp_request_callback,
     bond_state_changed_callback, acl_state_changed_callback,
     callback_thread_event,       dut_mode_recv_callback,
-    le_test_mode_recv_callback,  energy_info_recv_callback};
+    le_test_mode_recv_callback,  energy_info_recv_callback,
+    upgrade_fw_yardhold_callback};
 
 // The callback to call when the wake alarm fires.
 static alarm_cb sAlarmCallback;
@@ -630,6 +660,9 @@ static void classInitNative(JNIEnv* env, jclass clazz) {
 
   method_aclStateChangeCallback =
       env->GetMethodID(jniCallbackClass, "aclStateChangeCallback", "(I[BI)V");
+
+  method_upgradeYardhold =
+      env->GetMethodID(jniCallbackClass,"upgradeYardholdCallback","(I)V");
 
   method_setWakeAlarm = env->GetMethodID(clazz, "setWakeAlarm", "(JZ)Z");
   method_acquireWakeLock =
