@@ -50,7 +50,7 @@ import java.util.List;
  * restored.
  */
 public class A2dpSinkStreamHandler extends Handler {
-    private static final boolean DBG = false;
+    private static final boolean DBG = true;
     private static final String TAG = "A2dpSinkStreamHandler";
 
     // Configuration Variables
@@ -65,6 +65,7 @@ public class A2dpSinkStreamHandler extends Handler {
     public static final int SRC_PAUSE = 5; // Pause command was generated from remote device
     public static final int DISCONNECT = 6; // Remote device was disconnected
     public static final int AUDIO_FOCUS_CHANGE = 7; // Audio focus callback with associated change
+    public static final int RELEASE_FOCUS = 10; // Release focus when requested
 
     // Used to indicate focus lost
     private static final int STATE_FOCUS_LOST = 0;
@@ -80,6 +81,7 @@ public class A2dpSinkStreamHandler extends Handler {
     private boolean mSentPause = false;
     // Keep track of the relevant audio focus (None, Transient, Gain)
     private int mAudioFocus = AudioManager.AUDIOFOCUS_NONE;
+    private BluetoothDevice mDevice;
 
     // Focus changes when we are currently holding focus.
     private OnAudioFocusChangeListener mAudioFocusListener = new OnAudioFocusChangeListener() {
@@ -92,18 +94,20 @@ public class A2dpSinkStreamHandler extends Handler {
         }
     };
 
-    public A2dpSinkStreamHandler(A2dpSinkStateMachine a2dpSinkSm, Context context) {
+    public A2dpSinkStreamHandler(A2dpSinkStateMachine a2dpSinkSm, Context context,
+            BluetoothDevice device) {
         mA2dpSinkSm = a2dpSinkSm;
         mContext = context;
+        mDevice = device;
         mAudioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
     }
 
     @Override
     public void handleMessage(Message message) {
         if (DBG) {
-            Log.d(TAG, " process message: " + message.what);
-            Log.d(TAG, " audioFocus =  " + mAudioFocus);
+            Log.d(TAG, " process message: " + message.what + ", device:" + mDevice);
         }
+
         switch (message.what) {
             case SRC_STR_START:
                 // Audio stream has started, stop it if we don't have focus.
@@ -145,6 +149,10 @@ public class A2dpSinkStreamHandler extends Handler {
             case SRC_PAUSE:
                 // Remote pause command, stop avrcp updates.
                 stopAvrcpUpdates();
+                break;
+
+            case RELEASE_FOCUS:
+                abandonAudioFocus();
                 break;
 
             case DISCONNECT:
@@ -240,21 +248,24 @@ public class A2dpSinkStreamHandler extends Handler {
 
     private void abandonAudioFocus() {
         stopFluorideStreaming();
-        mAudioManager.abandonAudioFocus(mAudioFocusListener);
-        mAudioFocus = AudioManager.AUDIOFOCUS_NONE;
+        if (mAudioFocus != AudioManager.AUDIOFOCUS_NONE) {
+            Log.d(TAG, "abandoning audio focus");
+            mAudioManager.abandonAudioFocus(mAudioFocusListener);
+            mAudioFocus = AudioManager.AUDIOFOCUS_NONE;
+        }
     }
 
     private void startFluorideStreaming() {
-        mA2dpSinkSm.informAudioFocusStateNative(STATE_FOCUS_GRANTED);
-        mA2dpSinkSm.informAudioTrackGainNative(1.0f);
+        A2dpSinkService.informAudioFocusStateNative(STATE_FOCUS_GRANTED);
+        A2dpSinkService.informAudioTrackGainNative(1.0f);
     }
 
     private void stopFluorideStreaming() {
-        mA2dpSinkSm.informAudioFocusStateNative(STATE_FOCUS_LOST);
+        A2dpSinkService.informAudioFocusStateNative(STATE_FOCUS_LOST);
     }
 
     private void setFluorideAudioTrackGain(float gain) {
-        mA2dpSinkSm.informAudioTrackGainNative(gain);
+        A2dpSinkService.informAudioTrackGainNative(gain);
     }
 
     private void startAvrcpUpdates() {
@@ -264,8 +275,8 @@ public class A2dpSinkStreamHandler extends Handler {
         if (DBG) {
             Log.d(TAG, "startAvrcpUpdates");
         }
-        if (avrcpService != null && avrcpService.getConnectedDevices().size() == 1) {
-            avrcpService.startAvrcpUpdates();
+        if (avrcpService != null && avrcpService.getConnectedDevices().size() >= 1) {
+            avrcpService.startAvrcpUpdates(mDevice);
         } else {
             Log.e(TAG, "startAvrcpUpdates failed because of connection.");
         }
@@ -278,8 +289,8 @@ public class A2dpSinkStreamHandler extends Handler {
         if (DBG) {
             Log.d(TAG, "stopAvrcpUpdates");
         }
-        if (avrcpService != null && avrcpService.getConnectedDevices().size() == 1) {
-            avrcpService.stopAvrcpUpdates();
+        if (avrcpService != null && avrcpService.getConnectedDevices().size() >= 1) {
+            avrcpService.stopAvrcpUpdates(mDevice);
         } else {
             Log.e(TAG, "stopAvrcpUpdates failed because of connection.");
         }
@@ -335,5 +346,9 @@ public class A2dpSinkStreamHandler extends Handler {
         } else {
             Log.e(TAG, "Passthrough not sent, connection un-available.");
         }
+    }
+
+    synchronized int getAudioFocus() {
+        return mAudioFocus;
     }
 }

@@ -43,6 +43,7 @@ import java.util.Stack;
 public class BrowseTree {
     private static final String TAG = "BrowseTree";
     private static final boolean DBG = true;
+    private static final boolean VDBG = AvrcpControllerService.VDBG;
 
     public static final int DIRECTION_DOWN = 0;
     public static final int DIRECTION_UP = 1;
