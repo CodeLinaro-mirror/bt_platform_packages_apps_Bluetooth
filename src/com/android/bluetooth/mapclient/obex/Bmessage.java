@@ -165,6 +165,6 @@ public class Bmessage {
     }
 
     public enum Type {
-        EMAIL, SMS_GSM, SMS_CDMA, MMS
+        EMAIL, SMS_GSM, SMS_CDMA, MMS, IM
     }
 }

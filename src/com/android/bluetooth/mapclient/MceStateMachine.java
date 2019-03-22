@@ -533,6 +533,7 @@ final class MceStateMachine extends StateMachine {
 
                 case MMS:
                 case EMAIL:
+                case IM:
                 default:
                     Log.e(TAG, "Received unhandled type" + message.getType().toString());
                     break;

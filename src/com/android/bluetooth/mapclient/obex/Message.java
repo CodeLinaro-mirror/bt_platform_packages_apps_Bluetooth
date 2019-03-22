@@ -147,6 +147,8 @@ public class Message {
             return Type.SMS_CDMA;
         } else if ("MMS".equals(s)) {
             return Type.MMS;
+        } else if ("IM".equals(s)) {
+            return Type.IM;
         }
 
         return Type.UNKNOWN;
@@ -330,7 +332,7 @@ public class Message {
     }
 
     public enum Type {
-        UNKNOWN, EMAIL, SMS_GSM, SMS_CDMA, MMS
+        UNKNOWN, EMAIL, SMS_GSM, SMS_CDMA, MMS, IM
     }
 
     public enum ReceptionStatus {
