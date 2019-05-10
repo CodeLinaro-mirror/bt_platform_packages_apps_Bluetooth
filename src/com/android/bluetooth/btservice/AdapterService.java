@@ -1138,6 +1138,17 @@ public class AdapterService extends Service {
             return service.setName(name);
         }
 
+        public boolean getRemoteRssiValue(String name) {
+            if (!Utils.checkCaller()) {
+                Log.w(TAG, "getRemoteRssiValue() - Not allowed for non-active user");
+                return false;
+            }
+
+            AdapterService service = getService();
+            if (service == null) return false;
+            return service.getRemoteRssiValue(name);
+        }
+
         public int getScanMode() {
             if (!Utils.checkCallerAllowManagedProfiles(mService)) {
                 Log.w(TAG, "getScanMode() - Not allowed for non-active user");
@@ -1795,6 +1806,13 @@ public class AdapterService extends Service {
                                        "Need BLUETOOTH ADMIN permission");
 
         return mAdapterProperties.setName(name);
+    }
+
+     boolean getRemoteRssiValue(String name) {
+        enforceCallingOrSelfPermission(BLUETOOTH_PERM,
+                                       "Need BLUETOOTH permission");
+
+        return mAdapterProperties.getRemoteRssiValue(name);
     }
 
      int getScanMode() {
@@ -2697,6 +2715,7 @@ public class AdapterService extends Service {
     private native static void classInitNative();
     private native boolean initNative();
     private native void cleanupNative();
+    /*package*/ native boolean readRssiNative(byte[] bdaddr);
     /*package*/ native boolean enableNative(boolean startRestricted);
     /*package*/ native boolean disableNative();
     /*package*/ native boolean setAdapterPropertyNative(int type, byte[] val);

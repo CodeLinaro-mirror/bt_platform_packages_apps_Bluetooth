@@ -434,6 +434,13 @@ class AdapterProperties {
         }
     }
 
+    boolean getRemoteRssiValue(String rem){
+        synchronized (mObject) {
+            byte[] addr = Utils.getBytesFromAddress(rem);
+            return mService.readRssiNative(addr);
+        }
+    }
+
     int getDiscoverableTimeout() {
         return mDiscoverableTimeout;
     }

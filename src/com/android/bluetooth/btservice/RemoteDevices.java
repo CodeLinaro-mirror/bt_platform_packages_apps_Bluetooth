@@ -510,6 +510,14 @@ final class RemoteDevices {
         }
     }
 
+    void rssiRcvdCallback(int status, int rssi)
+    {
+        Intent intent = new Intent(BluetoothAdapter.ACTION_RSSI_VAL_CHANGED);
+        intent.putExtra(BluetoothAdapter.EXTRA_RSSI_VALUE, rssi);
+
+        mAdapterService.sendBroadcast(intent, mAdapterService.BLUETOOTH_PERM);
+    }
+
     void deviceFoundCallback(byte[] address) {
         // The device properties are already registered - we can send the intent
         // now

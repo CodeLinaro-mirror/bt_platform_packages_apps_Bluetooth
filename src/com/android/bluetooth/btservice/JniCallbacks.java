@@ -86,4 +86,8 @@ final class JniCallbacks {
         mAdapterProperties.upgradeYardholdCallback(status);
     }
 
+    void rssiRcvdCallback(int status, int rssi) {
+        mRemoteDevices.rssiRcvdCallback(status, rssi);
+    }
+
 }

@@ -53,6 +53,8 @@ static jmethodID method_acquireWakeLock;
 static jmethodID method_releaseWakeLock;
 static jmethodID method_energyInfo;
 static jmethodID method_upgradeYardhold;
+static jmethodID method_rssiRcvdCallback;
+
 
 static struct {
   jclass clazz;
@@ -461,6 +463,38 @@ static void upgrade_fw_yardhold_callback(bt_status_t status, const char* message
       sJniCallbacksObj, method_upgradeYardhold,(jint)status);
 }
 
+static void rssi_rcvd_callback(bt_status_t rssi_status, int32_t  rssi) {
+    ALOGD("%s: status:%d rssi:%d ", __FUNCTION__, rssi_status, rssi);
+
+    static JavaVMAttachArgs rssiAttachArgs = {
+   .version = JNI_VERSION_1_6,
+   .name = "bluetooth rssi",
+   .group = NULL
+ };
+
+    JNIEnv *env;
+    JavaVM *vm = AndroidRuntime::getJavaVM();
+    jint status = vm->GetEnv((void **)&env, JNI_VERSION_1_6);
+
+    if (status != JNI_OK && status != JNI_EDETACHED) {
+        ALOGD("%s unable to get environment for JNI call", __func__);
+        return ;
+    }
+
+    if (status == JNI_EDETACHED && vm->AttachCurrentThread(&env, &rssiAttachArgs) != 0) {
+        ALOGD("%s unable to attach thread to VM", __func__);
+        return ;
+    }
+
+
+    env->CallVoidMethod(sJniCallbacksObj, method_rssiRcvdCallback, (jint)rssi_status, (jint)rssi);
+
+    if (status == JNI_EDETACHED) {
+        vm->DetachCurrentThread();
+        ALOGD("%s detach thread from VM", __func__);
+    }
+}
+
 static bt_callbacks_t sBluetoothCallbacks = {
     sizeof(sBluetoothCallbacks), adapter_state_change_callback,
     adapter_properties_callback, remote_device_properties_callback,
@@ -469,7 +503,7 @@ static bt_callbacks_t sBluetoothCallbacks = {
     bond_state_changed_callback, acl_state_changed_callback,
     callback_thread_event,       dut_mode_recv_callback,
     le_test_mode_recv_callback,  energy_info_recv_callback,
-    upgrade_fw_yardhold_callback};
+    upgrade_fw_yardhold_callback,rssi_rcvd_callback};
 
 // The callback to call when the wake alarm fires.
 static alarm_cb sAlarmCallback;
@@ -663,6 +697,9 @@ static void classInitNative(JNIEnv* env, jclass clazz) {
 
   method_upgradeYardhold =
       env->GetMethodID(jniCallbackClass,"upgradeYardholdCallback","(I)V");
+
+  method_rssiRcvdCallback =
+      env->GetMethodID(jniCallbackClass, "rssiRcvdCallback", "(II)V");
 
   method_setWakeAlarm = env->GetMethodID(clazz, "setWakeAlarm", "(JZ)Z");
   method_acquireWakeLock =
@@ -1347,6 +1384,34 @@ Fail:
     }
     //LPM --
 
+static jboolean readRssiNative(JNIEnv* env, jobject obj, jbyteArray address) {
+    ALOGD("%s:",__FUNCTION__);
+
+    jbyte *addr;
+    jboolean result = JNI_FALSE;
+    int ret = BT_STATUS_SUCCESS;
+
+    if (!sBluetoothInterface) return result;
+
+    addr = env->GetByteArrayElements(address, NULL);
+    if (addr == NULL) {
+        jniThrowIOException(env, EINVAL);
+        return result;
+    }
+
+    if(sBluetoothInterface->read_rssi != NULL)
+    {
+        ret = sBluetoothInterface->read_rssi((RawAddress*)addr);
+        ALOGD("Return value from read_rssi : %d",ret);
+        result = (ret == BT_STATUS_SUCCESS) ? JNI_TRUE : JNI_FALSE;
+    }
+    else
+    {
+      ALOGE("Read RSSI is disabled");
+    }
+    return result;
+}
+
 static JNINativeMethod sMethods[] = {
     /* name, signature, funcPtr */
     {"classInitNative", "()V", (void*)classInitNative},
@@ -1383,8 +1448,9 @@ static JNINativeMethod sMethods[] = {
     {"getSocketOptNative", "(III[B)I", (void*) getSocketOptNative},
     {"setSocketOptNative", "(III[BI)I", (void*) setSocketOptNative},
     //LPM ++
-    {"lpm_SleepIndNative", "(Z)Z", (void*) lpm_SleepIndNative}
+    {"lpm_SleepIndNative", "(Z)Z", (void*) lpm_SleepIndNative},
     //LPM --
+    {"readRssiNative", "([B)Z", (void*) readRssiNative}
 };
 
 int register_com_android_bluetooth_btservice_AdapterService(JNIEnv* env) {
