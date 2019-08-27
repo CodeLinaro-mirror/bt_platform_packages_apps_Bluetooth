@@ -636,9 +636,13 @@ public class A2dpSinkService extends ProfileService {
         }
 
         // Intiate Handoff operations if AUDIO_STATE_STARTED for other connected device
-        if (state == A2dpSinkStateMachine.AUDIO_STATE_STARTED) {
-            initiateHandoffOperations(device);
-            mStreamingDevice = device; // mark playing device as streaming device
+        if (mStreamingDevice != null && !mStreamingDevice.equals(device)) {
+            if (state == A2dpSinkStateMachine.AUDIO_STATE_STARTED) {
+                initiateHandoffOperations(device);
+                mStreamingDevice = device; // mark playing device as streaming device
+            }
+        } else if (device != null) {
+            mStreamingDevice = device;
         }
 
         A2dpSinkStateMachine.StackEvent event =

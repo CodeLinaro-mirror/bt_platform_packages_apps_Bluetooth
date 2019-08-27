@@ -156,11 +156,11 @@ public class A2dpSinkStreamHandler extends Handler {
                 break;
 
             case DISCONNECT:
-                // Remote device has disconnected, restore everything to default state.
-                sendAvrcpPause();
-                stopAvrcpUpdates();
-                abandonAudioFocus();
-                mSentPause = false;
+                Log.e(TAG, "No Action on A2DP Device Disconnect");
+                //sendAvrcpPause();
+                //stopAvrcpUpdates();
+                //abandonAudioFocus();
+                //mSentPause = false;
                 break;
 
             case AUDIO_FOCUS_CHANGE:

@@ -1056,12 +1056,14 @@ class AvrcpControllerStateMachine extends StateMachine {
     }
 
     private void broadcastMetaDataChanged(MediaMetadata metadata) {
-        Intent intent = new Intent(AvrcpControllerService.ACTION_TRACK_EVENT);
-        intent.putExtra(AvrcpControllerService.EXTRA_METADATA, metadata);
-        if (DBG) {
-            Log.d(TAG, " broadcastMetaDataChanged = " + metadata.getDescription());
+        if (metadata != null) {
+            Intent intent = new Intent(AvrcpControllerService.ACTION_TRACK_EVENT);
+            intent.putExtra(AvrcpControllerService.EXTRA_METADATA, metadata);
+            if (DBG) {
+                Log.d(TAG, " broadcastMetaDataChanged = " + metadata.getDescription());
+            }
+            mContext.sendBroadcast(intent, ProfileService.BLUETOOTH_PERM);
         }
-        mContext.sendBroadcast(intent, ProfileService.BLUETOOTH_PERM);
     }
 
     private void broadcastFolderList(String id, ArrayList<MediaItem> items) {
