@@ -72,6 +72,8 @@ public class A2dpSinkStateMachine extends StateMachine {
     public static final int EVENT_AVRCP_TG_PLAY = 303;
     public static final int EVENT_AVRCP_TG_PAUSE = 304;
     public static final int EVENT_RELEASE_FOCUS = 306;
+    public static final int EVENT_FOCUS_LOSS = 307;
+    public static final int EVENT_FOCUS_GAIN = 308;
 
     private static final int IS_INVALID_DEVICE = 0;
     private static final int IS_VALID_DEVICE = 1;
@@ -450,8 +452,6 @@ public class A2dpSinkStateMachine extends StateMachine {
             log("Enter Connected (Device: "+ mDevice + ") " + getCurrentMessage().what);
             // Upon connected, the audio starts out as stopped
             mConnectionState = BluetoothProfile.STATE_CONNECTED;
-            broadcastAudioState(mDevice, BluetoothA2dpSink.STATE_NOT_PLAYING,
-                    BluetoothA2dpSink.STATE_PLAYING);
             broadcastConnectionState(mDevice, mConnectionState, mLastConnectionState);
             synchronized (A2dpSinkStateMachine.this) {
                 if (mStreaming == null) {
@@ -461,9 +461,6 @@ public class A2dpSinkStateMachine extends StateMachine {
                     mStreaming = new A2dpSinkStreamHandler(A2dpSinkStateMachine.this,
                            mContext, mDevice);
                 }
-            }
-            if (mStreaming.getAudioFocus() == AudioManager.AUDIOFOCUS_NONE) {
-                A2dpSinkService.informAudioFocusStateNative(0);
             }
         }
 
@@ -532,7 +529,16 @@ public class A2dpSinkStateMachine extends StateMachine {
                     break;
                 case EVENT_RELEASE_FOCUS:
                     mStreaming.obtainMessage(A2dpSinkStreamHandler.RELEASE_FOCUS).sendToTarget();
-                break;
+                    break;
+
+                case EVENT_FOCUS_LOSS:
+                    mStreaming.obtainMessage(A2dpSinkStreamHandler.AUDIO_FOCUS_CHANGE,
+                        AudioManager.AUDIOFOCUS_LOSS).sendToTarget();
+                    break;
+                case EVENT_FOCUS_GAIN:
+                    mStreaming.obtainMessage(A2dpSinkStreamHandler.AUDIO_FOCUS_CHANGE,
+                        AudioManager.AUDIOFOCUS_GAIN).sendToTarget();
+                    break;
                 default:
                     return NOT_HANDLED;
             }
@@ -625,6 +631,15 @@ public class A2dpSinkStateMachine extends StateMachine {
     boolean isPlaying(BluetoothDevice device) {
         synchronized(this) {
             if ((mDevice != null) && (device.equals(mDevice))) {
+                return mIsPlaying;
+            }
+        }
+        return false;
+    }
+
+    boolean isPlaying() {
+        synchronized(this) {
+            if ((mDevice != null) && (getCurrentState() == mConnected)) {
                 return mIsPlaying;
             }
         }

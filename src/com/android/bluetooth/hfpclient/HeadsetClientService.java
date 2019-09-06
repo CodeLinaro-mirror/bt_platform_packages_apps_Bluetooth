@@ -20,6 +20,7 @@
 
 package com.android.bluetooth.hfpclient;
 
+import android.bluetooth.BluetoothA2dpSink;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothHeadsetClient;
@@ -37,6 +38,7 @@ import android.os.Message;
 import android.provider.Settings;
 import android.util.Log;
 import com.android.bluetooth.a2dp.A2dpService;
+import com.android.bluetooth.a2dpsink.A2dpSinkService;
 import com.android.bluetooth.btservice.ProfileService;
 import com.android.bluetooth.hfpclient.connserv.HfpClientConnectionService;
 import com.android.bluetooth.Utils;
@@ -97,6 +99,8 @@ public class HeadsetClientService extends ProfileService {
         mStateMachineMap.clear();
 
         IntentFilter filter = new IntentFilter(AudioManager.VOLUME_CHANGED_ACTION);
+        filter.addAction(BluetoothA2dpSink.ACTION_PLAYING_STATE_CHANGED);
+
         try {
             registerReceiver(mBroadcastReceiver, filter);
         } catch (Exception e) {
@@ -192,6 +196,31 @@ public class HeadsetClientService extends ProfileService {
                                 sm.sendMessage(
                                         HeadsetClientStateMachine.SET_SPEAKER_VOLUME, streamValue);
                             }
+                        }
+                    }
+                }
+            }
+            else if (action.equals(BluetoothA2dpSink.ACTION_PLAYING_STATE_CHANGED)) {
+                int currState = intent.getIntExtra(BluetoothProfile.EXTRA_STATE,
+                                   BluetoothA2dpSink.STATE_NOT_PLAYING);
+                BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+                if (currState == BluetoothA2dpSink.STATE_PLAYING) {
+                    if (DBG) Log.d(TAG, "Received BluetoothA2dpSink Play State changed to Playing for device " + device);
+                    synchronized (this) {
+                        /* Check SCO is active with any device */
+                        boolean scoActive = false;
+                        for (HeadsetClientStateMachine sm : mStateMachineMap.values()) {
+                            if (sm != null && sm.isAudioOn()) {
+                                scoActive = true;
+                                break;
+                            }
+                        }
+                        if (scoActive) {
+                            /* If SCO is active, suspend the a2dp streaming */
+                            if (DBG) Log.d(TAG, "SCO is active, Suspend A2DP Streaming");
+                            A2dpSinkService a2dpSinkService = A2dpSinkService.getA2dpSinkService();
+                            if (a2dpSinkService != null)
+                                a2dpSinkService.suspendA2dpStreaming(device);
                         }
                     }
                 }

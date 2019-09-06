@@ -314,6 +314,79 @@ public class A2dpSinkService extends ProfileService {
         return priority;
     }
 
+
+    /**
+     * Called by Handsfree Client (Headset Client Service) to suspend the ongoing
+     * A2DP streaming when a call comes to the phone.
+     *
+     */
+    public boolean suspendA2dpStreamingDevice() {
+        if (DBG) Log.d(TAG, "Enter suspendA2dpStreamingDevice");
+        synchronized (mBtA2dpLock) {
+            for (A2dpSinkStateMachine sm : mStateMachines.values()) {
+                if (sm != null && sm.isPlaying()) {
+                    if (DBG) Log.d(TAG, "Sending message EVENT_FOCUS_LOSS to Suspend A2DP Streaming");
+                    sm.sendMessage(A2dpSinkStateMachine.EVENT_FOCUS_LOSS);
+                    return true;
+                }
+            }
+        }
+
+        if (DBG) Log.d(TAG, "Exit suspendA2dpStreamingDevice");
+        return false;
+    }
+
+
+    /**
+     * Called by Handsfree Client (Headset Client Service) to resume the A2DP streaming
+     * after the call get Rejected or Terminated (SCO disconnection).
+     *
+     */
+    public void resumeA2dpStreamingDevice() {
+        if (DBG) Log.d(TAG, "Enter resumeA2dpStreamingDevice");
+        A2dpSinkStateMachine mStateMachine = null;
+        synchronized (mBtA2dpLock) {
+            if (mStreamingDevice != null)
+                mStateMachine = mStateMachines.get(mStreamingDevice);
+            if (mStateMachine == null) {
+                Log.w(TAG, "state machine is not present for device:" + mStreamingDevice);
+                return;
+            }
+        }
+
+        if (mStateMachine.isConnected())
+            mStateMachine.sendMessage(A2dpSinkStateMachine.EVENT_FOCUS_GAIN);
+
+        if (DBG) Log.d(TAG, "Exit resumeA2dpStreamingDevice");
+    }
+
+
+    /**
+     * Called by Handsfree Client (Headset Client Service) to suspend the A2DP streaming
+     * start while call is in progress (SCO connection active).
+     *
+     * If the user has pressed play on the connected A2DP SRC device i.e. phone then A2DP Sink component
+     * will not grant focus to any incoming sound from the phone. Also the stack will send SUSPEND
+     * for the START request received from the phone.
+     *
+     */
+    public void suspendA2dpStreaming(BluetoothDevice device) {
+        if (DBG) Log.d(TAG, "Enter suspendA2dpStreaming device " + device);
+        A2dpSinkStateMachine mStateMachine = null;
+        synchronized (mBtA2dpLock) {
+            mStateMachine = mStateMachines.get(device);
+            if (mStateMachine == null) {
+                Log.w(TAG, "state machine is not present for device " + device);
+                return;
+            }
+        }
+        if (mStateMachine != null)
+            mStateMachine.sendMessage(A2dpSinkStateMachine.EVENT_FOCUS_LOSS);
+
+        if (DBG) Log.d(TAG, "Exit suspendA2dpStreaming");
+    }
+
+
     /**
      * Called by AVRCP controller to provide information about the last user intent on CT.
      *
@@ -640,6 +713,10 @@ public class A2dpSinkService extends ProfileService {
             if (state == A2dpSinkStateMachine.AUDIO_STATE_STARTED) {
                 initiateHandoffOperations(device);
                 mStreamingDevice = device; // mark playing device as streaming device
+                String toastMsg = "Streaming Device Changed.\n"
+                + "For Better Stream Switching experience between connected phones, disable"
+                + "\nTouch/Vibration/Dialpad/Locking Sounds from Settings->Sounds->Adavanced";
+                displayToast(this, toastMsg);
             }
         } else if (device != null) {
             mStreamingDevice = device;
@@ -662,18 +739,7 @@ public class A2dpSinkService extends ProfileService {
             return;
         }
 
-        // Intiate Handoff operations if AUDIO Config Change is received for new incoming device
-        if (mStreamingDevice != null && !mStreamingDevice.equals(device)) {
-            initiateHandoffOperations(device);
-            mStreamingDevice = device;
-            String toastMsg = "Streaming Device Changed.\n"
-                + "For Better Stream Switching experience between connected phones, disable"
-                + "\nTouch/Vibration/Dialpad/Locking Sounds from Settings->Sounds->Adavanced";
-            displayToast(this, toastMsg);
-        } else if (device != null) {
-            mStreamingDevice = device;
-        }
-
+        // Send Audio Config Change event to the respetive device's A2DP Sink SM
         A2dpSinkStateMachine.StackEvent event =
                 sm.new StackEvent(A2dpSinkStateMachine.EVENT_TYPE_AUDIO_CONFIG_CHANGED);
 

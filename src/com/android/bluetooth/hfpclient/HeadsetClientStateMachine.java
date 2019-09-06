@@ -33,6 +33,7 @@
 
 package com.android.bluetooth.hfpclient;
 
+import android.bluetooth.BluetoothA2dpSink;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHeadsetClient;
@@ -52,6 +53,7 @@ import android.util.Pair;
 import android.telecom.TelecomManager;
 
 import com.android.bluetooth.Utils;
+import com.android.bluetooth.a2dpsink.A2dpSinkService;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.ProfileService;
 import com.android.internal.util.IState;
@@ -155,6 +157,8 @@ public class HeadsetClientStateMachine extends StateMachine {
     private boolean mAudioWbs;
     private final BluetoothAdapter mAdapter;
     private TelecomManager mTelecomManager;
+
+    private boolean mA2dpSuspend;
 
     // currently connected device
     private BluetoothDevice mCurrentDevice = null;
@@ -372,6 +376,14 @@ public class HeadsetClientStateMachine extends StateMachine {
             BluetoothHeadsetClientCall c = mCalls.remove(idx);
             c.setState(BluetoothHeadsetClientCall.CALL_STATE_TERMINATED);
             sendCallChangedIntent(c);
+            // Resume the A2DP Streaming if playing
+            if (mA2dpSuspend) {
+                Log.d(TAG, "Call Terminated, Resume A2DP Streaming");
+                A2dpSinkService a2dpSinkService = A2dpSinkService.getA2dpSinkService();
+                if (a2dpSinkService != null)
+                    a2dpSinkService.resumeA2dpStreamingDevice();
+                mA2dpSuspend = false;
+            }
         }
 
         // Add the new calls.
@@ -1391,6 +1403,13 @@ public class HeadsetClientStateMachine extends StateMachine {
                             // Ringing is not handled at this indication and rather should be
                             // implemented (by the client of this service). Use the
                             // CALL_STATE_INCOMING (and similar) handle ringing.
+                            // Suspend the ongoing A2DP Streaming if playing
+                            if (!mA2dpSuspend) {
+                                A2dpSinkService a2dpSinkService = A2dpSinkService.getA2dpSinkService();
+                                if (a2dpSinkService != null)
+                                    mA2dpSuspend = a2dpSinkService.suspendA2dpStreamingDevice();
+                                Log.d(TAG, "Suspend A2DP Streaming status " + mA2dpSuspend);
+                            }
                             break;
                         default:
                             Log.e(TAG, "Unknown stack event: " + event.type);
@@ -1501,6 +1520,14 @@ public class HeadsetClientStateMachine extends StateMachine {
                     broadcastAudioState(
                             device, BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED, mAudioState);
                     mAudioState = BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED;
+                    // Resume the A2DP Streaming
+                    if (mA2dpSuspend) {
+                        Log.d(TAG, "SCO is de-active, Resume A2DP Streaming");
+                        A2dpSinkService a2dpSinkService = A2dpSinkService.getA2dpSinkService();
+                        if (a2dpSinkService != null)
+                            a2dpSinkService.resumeA2dpStreamingDevice();
+                        mA2dpSuspend = false;
+                    }
                     break;
 
                 default:
@@ -1638,6 +1665,14 @@ public class HeadsetClientStateMachine extends StateMachine {
                     routeHfpAudio(false);
                     broadcastAudioState(device, BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED,
                             BluetoothHeadsetClient.STATE_AUDIO_CONNECTED);
+                    // Resume the A2DP Streaming
+                    if (mA2dpSuspend) {
+                        Log.d(TAG, "AudioOn : Audio stop, Resume A2DP Streaming");
+                        A2dpSinkService a2dpSinkService = A2dpSinkService.getA2dpSinkService();
+                        if (a2dpSinkService != null)
+                            a2dpSinkService.resumeA2dpStreamingDevice();
+                        mA2dpSuspend = false;
+                    }
                     transitionTo(mConnected);
                     break;
 

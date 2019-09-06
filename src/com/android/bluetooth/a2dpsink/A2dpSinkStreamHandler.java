@@ -156,11 +156,7 @@ public class A2dpSinkStreamHandler extends Handler {
                 break;
 
             case DISCONNECT:
-                Log.e(TAG, "No Action on A2DP Device Disconnect");
-                //sendAvrcpPause();
-                //stopAvrcpUpdates();
-                //abandonAudioFocus();
-                //mSentPause = false;
+                abandonAudioFocus();
                 break;
 
             case AUDIO_FOCUS_CHANGE:
@@ -205,8 +201,9 @@ public class A2dpSinkStreamHandler extends Handler {
                         // Permanent loss of focus probably due to another audio app, abandon focus
                         // and stop playback.
                         mAudioFocus = AudioManager.AUDIOFOCUS_NONE;
-                        abandonAudioFocus();
+                        stopFluorideStreaming();
                         sendAvrcpPause();
+                        mSentPause = true;
                         break;
                 }
                 break;
@@ -247,7 +244,6 @@ public class A2dpSinkStreamHandler extends Handler {
 
 
     private void abandonAudioFocus() {
-        stopFluorideStreaming();
         if (mAudioFocus != AudioManager.AUDIOFOCUS_NONE) {
             Log.d(TAG, "abandoning audio focus");
             mAudioManager.abandonAudioFocus(mAudioFocusListener);
@@ -303,20 +299,13 @@ public class A2dpSinkStreamHandler extends Handler {
         if (DBG) {
             Log.d(TAG, "sendAvrcpPause");
         }
-        if (avrcpService != null) {
-            List<BluetoothDevice> connectedDevices = avrcpService.getConnectedDevices();
-            if (!connectedDevices.isEmpty()) {
-                BluetoothDevice targetDevice = connectedDevices.get(0);
-                if (DBG) {
-                    Log.d(TAG, "Pausing AVRCP.");
-                }
-                avrcpService.sendPassThroughCmd(targetDevice,
-                        AvrcpControllerService.PASS_THRU_CMD_ID_PAUSE,
-                        AvrcpControllerService.KEY_STATE_PRESSED);
-                avrcpService.sendPassThroughCmd(targetDevice,
-                        AvrcpControllerService.PASS_THRU_CMD_ID_PAUSE,
-                        AvrcpControllerService.KEY_STATE_RELEASED);
-            }
+        if (avrcpService != null && avrcpService.getConnectedDevices().size() >= 1) {
+            avrcpService.sendPassThroughCmd(mDevice,
+                    AvrcpControllerService.PASS_THRU_CMD_ID_PAUSE,
+                    AvrcpControllerService.KEY_STATE_PRESSED);
+            avrcpService.sendPassThroughCmd(mDevice,
+                    AvrcpControllerService.PASS_THRU_CMD_ID_PAUSE,
+                    AvrcpControllerService.KEY_STATE_RELEASED);
         } else {
             Log.e(TAG, "Passthrough not sent, connection un-available.");
         }
@@ -329,20 +318,13 @@ public class A2dpSinkStreamHandler extends Handler {
         if (DBG) {
             Log.d(TAG, "sendAvrcpPlay");
         }
-        if (avrcpService != null) {
-            List<BluetoothDevice> connectedDevices = avrcpService.getConnectedDevices();
-            if (!connectedDevices.isEmpty()) {
-                BluetoothDevice targetDevice = connectedDevices.get(0);
-                if (DBG) {
-                    Log.d(TAG, "Playing AVRCP.");
-                }
-                avrcpService.sendPassThroughCmd(targetDevice,
-                        AvrcpControllerService.PASS_THRU_CMD_ID_PLAY,
-                        AvrcpControllerService.KEY_STATE_PRESSED);
-                avrcpService.sendPassThroughCmd(targetDevice,
-                        AvrcpControllerService.PASS_THRU_CMD_ID_PLAY,
-                        AvrcpControllerService.KEY_STATE_RELEASED);
-            }
+        if (avrcpService != null && avrcpService.getConnectedDevices().size() >= 1) {
+            avrcpService.sendPassThroughCmd(mDevice,
+                    AvrcpControllerService.PASS_THRU_CMD_ID_PLAY,
+                    AvrcpControllerService.KEY_STATE_PRESSED);
+            avrcpService.sendPassThroughCmd(mDevice,
+                    AvrcpControllerService.PASS_THRU_CMD_ID_PLAY,
+                    AvrcpControllerService.KEY_STATE_RELEASED);
         } else {
             Log.e(TAG, "Passthrough not sent, connection un-available.");
         }
