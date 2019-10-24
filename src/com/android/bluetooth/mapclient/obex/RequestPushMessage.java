@@ -40,9 +40,8 @@ final class RequestPushMessage extends Request {
         mHeaderSet.setHeader(HeaderSet.NAME, folder);
     }
 
-    public RequestPushMessage(String folder, Bmessage msg,
-            CharsetType charset,
-            boolean transparent, boolean retry) {
+    RequestPushMessage(String folder, Bmessage msg, CharsetType charset, boolean transparent,
+            boolean retry) {
         this(folder);
         mMsg = msg;
         ObexAppParameters oap = new ObexAppParameters();
@@ -75,6 +74,10 @@ final class RequestPushMessage extends Request {
 
     public String getMsgHandle() {
         return mMsgHandle;
+    }
+
+    public int getResponseCode() {
+        return mResponseCode;
     }
 
     @Override

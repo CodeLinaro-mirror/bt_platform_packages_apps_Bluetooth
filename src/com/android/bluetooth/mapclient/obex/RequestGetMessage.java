@@ -40,10 +40,12 @@ final class RequestGetMessage extends Request {
 
     private static final String TYPE = "x-bt/message";
 
+    // Response buffer size for bmessage. Should not more than 1M to avoid intent overflow
+    private static final int size = 200000;
+
     private Bmessage mBmessage;
 
-    public RequestGetMessage(String handle, MasClient.CharsetType charset,
-            boolean attachment) {
+    RequestGetMessage(String handle, MasClient.CharsetType charset, boolean attachment) {
 
         mHeaderSet.setHeader(HeaderSet.NAME, handle);
 
@@ -52,8 +54,7 @@ final class RequestGetMessage extends Request {
         ObexAppParameters oap = new ObexAppParameters();
 
         oap.add(OAP_TAGID_CHARSET,
-                MasClient.CharsetType.UTF_8.equals(charset) ? CHARSET_UTF8
-                        : CHARSET_NATIVE);
+                MasClient.CharsetType.UTF_8.equals(charset) ? CHARSET_UTF8 : CHARSET_NATIVE);
 
         oap.add(OAP_TAGID_ATTACHMENT, attachment ? ATTACHMENT_ON : ATTACHMENT_OFF);
 
@@ -64,7 +65,7 @@ final class RequestGetMessage extends Request {
     protected void readResponse(InputStream stream) {
 
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        byte[] buf = new byte[1024];
+        byte[] buf = new byte[size];
 
         try {
             int len;
