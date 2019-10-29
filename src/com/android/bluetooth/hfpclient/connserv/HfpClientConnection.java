@@ -26,6 +26,7 @@ import android.telecom.DisconnectCause;
 import android.telecom.PhoneAccount;
 import android.telecom.TelecomManager;
 import android.util.Log;
+import android.os.Handler;
 
 import java.util.UUID;
 
@@ -82,7 +83,14 @@ public class HfpClientConnection extends Connection {
             return;
         }
 
-        mHeadsetProfile.connectAudio(device);
+        //Adding delay of 500 ms in order to avoid collision during SCO setup
+        Handler handler = new Handler();
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                mHeadsetProfile.connectAudio(device);
+            }
+        }, 500);
         setInitializing();
         setDialing();
         finishInitializing();
@@ -265,7 +273,14 @@ public class HfpClientConnection extends Connection {
         if (!mClosed) {
             mHeadsetProfile.acceptCall(mDevice, BluetoothHeadsetClient.CALL_ACCEPT_NONE);
         }
-        mHeadsetProfile.connectAudio(mDevice);
+        //Adding delay of 500 ms in order to avoid collision during SCO setup
+        Handler handler = new Handler();
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                mHeadsetProfile.connectAudio(mDevice);
+            }
+        }, 500);
     }
 
     @Override
