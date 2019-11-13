@@ -61,6 +61,9 @@ public class MapClientService extends ProfileService {
     private static MapClientService sMapClientService;
     private MapBroadcastReceiver mMapReceiver = new MapBroadcastReceiver();
 
+    private String ACTION_GET_MESSAGE = "map.getmsg";
+    private String ACTION_GET_MESSAGES_LISTING = "map.getmsglisting";
+
     public static synchronized MapClientService getMapClientService() {
         if (sMapClientService == null) {
             Log.w(TAG, "getMapClientService(): service is null");
@@ -258,6 +261,8 @@ public class MapClientService extends ProfileService {
         IntentFilter filter = new IntentFilter();
         filter.addAction(BluetoothDevice.ACTION_SDP_RECORD);
         filter.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED);
+        filter.addAction(ACTION_GET_MESSAGES_LISTING);
+        filter.addAction(ACTION_GET_MESSAGE);
         registerReceiver(mMapReceiver, filter);
         removeUncleanAccounts();
         setMapClientService(this);
@@ -569,6 +574,29 @@ public class MapClientService extends ProfileService {
             if (DBG) {
                 Log.d(TAG, "onReceive: " + action);
             }
+            // Start of PTS testing code
+            if(action.equals(ACTION_GET_MESSAGES_LISTING))
+            {
+                List<BluetoothDevice> connectedDevices = getConnectedDevices();
+                if(!connectedDevices.isEmpty()) {
+                    //As the code is only for testing PTS we are not handling multiple MAS connections
+                    MceStateMachine mapStateMachine = mMapInstanceMap.get(connectedDevices.get(0));
+                    if(mapStateMachine != null)
+                        mapStateMachine.requestGetMessagesListingForPts();
+                }
+            }
+            else if(action.equals(ACTION_GET_MESSAGE))
+            {
+                String handle = intent.getStringExtra("handle");
+                List<BluetoothDevice> connectedDevices = getConnectedDevices();
+                if(!connectedDevices.isEmpty()) {
+                    //As the code is only for testing PTS we are not handling multiple MAS connections
+                    MceStateMachine mapStateMachine = mMapInstanceMap.get(connectedDevices.get(0));
+                    if(mapStateMachine != null)
+                        mapStateMachine.requestGetMessageForPts(handle);
+                }
+            }
+            // End of PTS testing code
             if (!action.equals(BluetoothDevice.ACTION_ACL_DISCONNECTED)
                     && !action.equals(BluetoothDevice.ACTION_SDP_RECORD)) {
                 // we don't care about this intent

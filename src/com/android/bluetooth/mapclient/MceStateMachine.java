@@ -312,6 +312,38 @@ final class MceStateMachine extends StateMachine {
         return true;
     }
 
+    public void requestGetMessageForPts(String handle)
+    {
+        if(handle == null)
+            return;
+        MasClient masClient = mMasClients.get(getActiveInstance());
+        if (masClient != null) {
+            masClient.makeRequest(
+                    new RequestGetMessage((String) handle, MasClient.CharsetType.UTF_8,
+                            false));
+        }
+    }
+
+    public void requestGetMessagesListingForPts()
+    {
+        MasClient masClient = mMasClients.get(getActiveInstance());
+        if (masClient != null) {
+            String folder = "telecom/msg/inbox";
+            int size;
+            mFilter = new MessagesFilter();
+            // Get all type messages
+            mFilter.setMessageType((byte) 0);
+            size = getInboxDownloadNumber();
+            // Get Unread messages in the last week
+            mFilter.setReadStatus(MessagesFilter.READ_STATUS_UNREAD);
+            Calendar calendar = Calendar.getInstance();
+            calendar.add(Calendar.DATE, -7);
+            mFilter.setPeriod(calendar.getTime(), null);
+            masClient.makeRequest(new RequestGetMessagesListing(
+                    folder, 0, mFilter, 0, size, 0));
+        }
+    }
+
     public synchronized boolean sendMapMessage(Uri[] contacts, String message,
             PendingIntent sentIntent, PendingIntent deliveredIntent) {
         if (DBG) {
