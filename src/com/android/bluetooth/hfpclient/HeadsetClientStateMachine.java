@@ -405,6 +405,13 @@ public class HeadsetClientStateMachine extends StateMachine {
 
             // Send update with original object (UUID, idx).
             sendCallChangedIntent(cOrig);
+            // Suspend the A2DP Streaming if playing
+            if (!mA2dpSuspend) {
+                Log.d(TAG, "Outgoing Call Initiated, Suspend A2DP Streaming");
+                A2dpSinkService a2dpSinkService = A2dpSinkService.getA2dpSinkService();
+                if (a2dpSinkService != null)
+                    mA2dpSuspend = a2dpSinkService.suspendA2dpStreamingDevice();
+            }
         }
 
         if (mCalls.size() > 0) {
